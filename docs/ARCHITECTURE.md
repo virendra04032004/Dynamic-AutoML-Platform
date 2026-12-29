@@ -68,7 +68,11 @@ docs/   documentation
 start.sh   local launch script
 ```
 
-## Preserve your original Git project
+## Repository history and active development
+
+The original college commit is preserved in `legacy/college-project`. Forma's deployment was validated on `forma-v0.6-beta`; the product release can advance the original repository without rewriting history. The historical migration plan below records the earlier design, not current deployment instructions.
+
+### Earlier migration plan
 1. Keep the original repository and archive as a backup; do not force-push.
 2. Once the preview is approved, make a new branch in the original cloned repository (e.g. `git switch -c forma-rebuild`).
 3. Add this new folder as `forma/` alongside the original frontend and backend. Update root documentation with team acknowledgment and migration notes.

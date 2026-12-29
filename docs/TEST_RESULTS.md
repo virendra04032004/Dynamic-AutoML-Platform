@@ -1,3 +1,18 @@
+# Deployment verification — v0.6 public beta
+
+On 29 December 2026 the hosted release passed GitHub Actions after the Render port and health-probe fix. The suite includes 43 backend tests, including two isolated PostgreSQL integration tests and health-probe regression coverage, plus the frontend production build.
+
+Live verification on the deployed HTTPS endpoint:
+- Both /api/health and /api/ready passed; the hosted process connected to PostgreSQL using verified TLS.
+- Homepage, registration and secure session cookie, actual bakery sample training, custom tool save and inference passed.
+- An independent signed-out visitor used a published tool and could not access its private owner collection.
+- Signing out and back in preserved the saved model and prediction history, with matching inference.
+- The temporary account and tool were deleted and the share link revoked.
+
+Restart persistence has been exercised in isolated local and PostgreSQL tests; a live restart persistence check remains pending. No comprehensive production security or load audit is claimed.
+
+---
+
 # Verification — v0.6 hosted-beta candidate
 
 Tested in the build environment, not on the Lenovo laptop or on a paid/public cloud.
