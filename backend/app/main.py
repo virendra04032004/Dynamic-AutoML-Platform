@@ -17,7 +17,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from starlette.concurrency import run_in_threadpool
 from pydantic import SecretStr
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, StrictInt, StrictFloat, StringConstraints
 from typing import Annotated
@@ -30,7 +29,7 @@ from .tool_store import ToolStore, StoreError, CreateTool, UpdateTool, data_dir,
 from .accounts import AccountStore, Account, Credentials, COOKIE, SESSION_SECONDS
 from .settings import load_settings
 from .database import DatabaseUnavailable
-from .limits import RequestLimits
+from .limits import RequestLimits, ProbeTrustedHostMiddleware
 
 settings=load_settings()
 LOG=logging.getLogger("uvicorn.error")
@@ -46,7 +45,7 @@ async def lifespan(_app):
 app = FastAPI(title="Forma / AutoAI",version="0.6.0",lifespan=lifespan,
               docs_url=None if settings.beta else "/docs",redoc_url=None if settings.beta else "/redoc",
               openapi_url=None if settings.beta else "/openapi.json")
-app.add_middleware(TrustedHostMiddleware,allowed_hosts=list(settings.allowed_hosts))
+app.add_middleware(ProbeTrustedHostMiddleware,allowed_hosts=list(settings.allowed_hosts))
 
 @app.middleware("http")
 async def preview_security(request:Request,call_next):
@@ -159,8 +158,8 @@ def store_dataset(token,name,frame,sample=None):
     return {"id":key,"name":name,"sample":sample,"profile":profile(frame)}
 
 
-@app.get("/api/health")
-def health():
+@app.api_route("/api/health", methods=["GET", "HEAD"])
+async def health():
     return {"status":"ok","version":"0.6.0","mode":"hosted-beta" if settings.beta else "local-preview",
             "limits":{"file_mb":settings.max_bytes//(1024*1024),"rows":settings.max_rows,"columns":settings.max_columns,"fields":settings.max_fields},
             "registration_open":settings.registration_open}

@@ -2,6 +2,18 @@
 import asyncio
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+def is_liveness_probe(scope):
+    """Only the public, read-only liveness endpoint may accept probe hosts."""
+    return (scope["type"] == "http" and scope.get("path") == "/api/health"
+            and scope.get("method") in ("GET", "HEAD"))
+
+class ProbeTrustedHostMiddleware(TrustedHostMiddleware):
+    async def __call__(self, scope, receive, send):
+        if is_liveness_probe(scope):
+            return await self.app(scope, receive, send)
+        return await super().__call__(scope, receive, send)
 
 class RequestLimits:
     def __init__(self, app, *, upload_limit, beta=False):
@@ -12,7 +24,7 @@ class RequestLimits:
         self.writers=0
 
     async def __call__(self,scope,receive,send):
-        if scope["type"]!="http" or not scope.get("path","").startswith("/api/"):
+        if scope["type"]!="http" or is_liveness_probe(scope) or not scope.get("path","").startswith("/api/"):
             return await self.app(scope,receive,send)
         mutate=scope["method"] not in ("GET","HEAD","OPTIONS")
         async def reject(status,message):

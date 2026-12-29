@@ -23,6 +23,27 @@ class TestDeploymentPolicy(unittest.TestCase):
         with self.assertRaises(RuntimeError):load_settings(cfg|{"FORMA_PUBLIC_ORIGIN":"http://forma.example.org"})
         self.assertFalse(load_settings({}).beta)
 
+    def test_liveness_probe_host_and_method_boundary(self):
+        """Only a read-only liveness probe may use an infrastructure host."""
+        with TestClient(app) as c:
+            headers={"Host": "internal-probe.invalid"}
+            self.assertEqual(c.get("/api/health",headers=headers).status_code,200)
+            self.assertEqual(c.head("/api/health",headers=headers).status_code,200)
+            self.assertEqual(c.get("/api/ready",headers=headers).status_code,400)
+            self.assertEqual(c.get("/",headers=headers).status_code,400)
+            self.assertEqual(c.get("/api/health/",headers=headers,follow_redirects=False).status_code,400)
+            self.assertEqual(c.post("/api/health",headers=headers).status_code,400)
+            self.assertEqual(c.get("/api/health").status_code,200)
+
+    def test_liveness_bypasses_concurrency_cap_only_for_probe(self):
+        from app.limits import RequestLimits
+        limited=RequestLimits(app,upload_limit=1024,beta=True)
+        limited.active=12
+        with TestClient(limited) as c:
+            self.assertEqual(c.get("/api/health").status_code,200)
+            self.assertEqual(c.get("/api/ready").status_code,429)
+            self.assertEqual(c.post("/api/health").status_code,429)
+
     def test_streamed_body_over_limit(self):
         with TestClient(app) as c:
             response=c.post("/api/guide/idea",content=iter([b"a"*140000,b"b"*140000]),headers={"Content-Type":"application/json"})
