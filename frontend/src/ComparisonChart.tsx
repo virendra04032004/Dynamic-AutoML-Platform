@@ -1,0 +1,4 @@
+import {BarChart,Bar,XAxis,YAxis,Tooltip,ResponsiveContainer,CartesianGrid} from 'recharts';
+export default function ComparisonChart({data,classification}:{data:{name:string;score:number}[];classification:boolean}){
+ return <div className="chart" aria-label="Cross-validation scores"><ResponsiveContainer width="100%" height={Math.max(220,data.length*35)}><BarChart data={data} layout="vertical" margin={{left:5,right:20}}><CartesianGrid strokeDasharray="3 3" horizontal={false}/><XAxis type="number" domain={classification?[0,1]:[0,'auto']}/><YAxis type="category" dataKey="name" width={145} tick={{fontSize:12}}/><Tooltip formatter={v=>Intl.NumberFormat('en',{maximumFractionDigits:2}).format(Number(v))}/><Bar isAnimationActive={false} dataKey="score" fill="#507763" radius={[0,6,6,0]}/></BarChart></ResponsiveContainer></div>
+}

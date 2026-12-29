@@ -1,0 +1,17 @@
+# No paid resources: managed PostgreSQL is supplied separately.
+services:
+  - type: web
+    name: forma-beta
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: FORMA_MODE
+        value: beta
+      - key: FORMA_DATABASE_URL
+        sync: false
+      - key: FORMA_REGISTRATION_OPEN
+        value: "true"
+      - key: PORT
+        value: "10000"
