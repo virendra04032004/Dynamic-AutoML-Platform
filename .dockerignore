@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+**/node_modules
+**/__pycache__
+frontend/dist
+**/*.sqlite*
+**/*.joblib
+**/*.pkl
+**/.env
+**/.env.*
+data

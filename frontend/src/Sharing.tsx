@@ -1,0 +1,31 @@
+import {useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {ArrowRight,ExternalLink,Link2,LockKeyhole,Share2} from 'lucide-react';
+import {collectionRequest,request,getStatus,type SavedTool,type ShareStatus,type SharedTool,type Prediction} from './api';
+import {PredictionForm} from './ToolStudio';
+
+export function SharePanel({tool,account,onAccount,beta}:{beta:boolean;tool:SavedTool;account:string|null;onAccount:()=>void}){
+ const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[copied,setCopied]=useState(false);
+ const share=useQuery({queryKey:['share',account,tool.id],queryFn:()=>collectionRequest<ShareStatus>('/'+tool.id+'/share'),enabled:!!account});
+ const active=share.data?.published, url=share.data?.path?window.location.origin+share.data.path:'';
+ const action=async(method:string)=>{setBusy(true);setError('');setCopied(false);try{await collectionRequest('/'+tool.id+'/share',{method,...(method==='POST'?{body:JSON.stringify({confirmed:true,revision:tool.revision,replace:!!active})}:{})});await share.refetch();setConfirmed(false)}catch(e){setError(e instanceof Error?e.message:'Try again.')}finally{setBusy(false)}};
+ return <section className="panel side-panel share-panel"><h2><Share2 size={21}/> Share this tool</h2>
+ {!account?<><p>Give someone a link to use this tool without seeing your private collection.</p><button className="outline" onClick={onAccount}>Sign in to share <ArrowRight size={17}/></button><small>Move this guest tool into your account first.</small></>:share.isError?<><p role="alert">{String(share.error?.message||'Unable to check sharing.')}</p><button className="outline" onClick={()=>share.refetch()}>Retry</button></>:share.isLoading?<p>Checking sharing…</p>:<>
+ <div className={'share-status '+(active?'is-public':'')}><span>{active?<Link2 size={16}/>:<LockKeyhole size={16}/>}</span><strong>{active?'Anyone with the link':'Private'}</strong></div>
+ {active&&<><label htmlFor="share-url">Shareable link</label><input id="share-url" type="text" readOnly value={url} onFocus={e=>e.currentTarget.select()}/><div className="share-actions"><button className="outline" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(true)}catch{setError('Select the link and copy it manually.')}}}>{copied?'Copied!':'Copy link'}</button><a className="subtle" href={url} target="_blank" rel="noreferrer">Open link <ExternalLink size={15}/></a></div><button className="subtle" disabled={busy} onClick={()=>{if(window.confirm('Stop sharing? The current link will stop working.'))void action('DELETE')}}>Stop sharing</button>{share.data?.published_revision!==tool.revision&&<p className="notice">Your latest design edits are private. Replace the link to share this version.</p>}</>}
+ <p>{active?'Replace the link to publish the current design. The previous link will stop working.':'Publish a separate page that anyone with the link can use.'}</p>
+ <label className="share-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/><span>I reviewed the form, labels, defaults, ranges, categories and test metric. These and model outputs will be visible. Learned details may reveal information about my data; the original file, model file and private history are not shared.</span></label>
+ <button className="primary" disabled={!confirmed||busy||!share.data} onClick={()=>void action('POST')}>{busy?'Working…':active?'Replace shared link':'Publish shared link'}</button>
+ <small>{beta?'Anyone with this link can use the tool while Forma is online.':'Works on this running server. A localhost link is not an internet link.'}</small>
+ </>}{error&&<p className="error" role="alert">{error}</p>}</section>
+}
+export function SharedPage({slug}:{slug:string}){
+ const service=useQuery({queryKey:['service'],queryFn:getStatus,staleTime:60000});
+ const form=useQuery({queryKey:['shared',slug],queryFn:()=>request<SharedTool>('/shared/'+encodeURIComponent(slug),{},false),refetchOnWindowFocus:true});
+ const t=form.data;
+ return <><header className="site-header"><div className="header-inner"><a className="logo-button brand" href="/"><span className="logo-mark" aria-hidden="true"><i/><i/><i/></span><span>forma<span className="dot">.</span></span></a><span className="quiet-tag">Shared tool</span></div></header><main className="main workspace shared-page">
+ {form.isLoading?<section className="panel working">Opening shared tool…</section>:form.isError||!t?<section className="panel account-panel"><h1>This tool isn't available.</h1><p>The link may have expired, been replaced, or been turned off by its owner.</p><a className="primary" href="/">Discover Forma <ArrowRight size={17}/></a></section>:<>
+ <div className="studio-header"><div><h1>Use this tool.</h1><p>Enter your information to get an estimate. No account needed.</p></div></div>
+ <div className="saved-layout"><PredictionForm config={t.config} summary={t.summary} onPredict={values=>request<Prediction>('/shared/'+encodeURIComponent(slug)+'/predict',{method:'POST',body:JSON.stringify({revision:t.revision,values})},false)}/><aside className="saved-sidebar"><section className="panel side-panel"><h2>About these results</h2>{t.sample&&<p className="notice">This tool was trained on fictional sample records.</p>}<div className="model-facts"><div><span>{t.metric.kind==='mae'?'Average absolute test error':'Balanced test accuracy'}</span><strong>{Intl.NumberFormat('en',{maximumFractionDigits:2}).format(t.metric.value*(t.metric.kind==='mae'?1:100))}{t.metric.kind==='mae'?' '+t.config.unit:'%'}</strong></div><div><span>Held-out test records</span><strong>{t.summary.test_rows}</strong></div></div><p>Predictions are estimates, not guarantees. Do not enter sensitive personal information. Your prediction is not added to the owner's private history.</p></section><section className="panel side-panel"><h2>Build something of your own.</h2><p>Turn your past records into an estimator or predictor, without coding.</p><a className="primary" href="/">Explore Forma <ArrowRight size={17}/></a></section></aside></div></>}
+ </main><footer><span>Powered by AutoAI · {service.data?.mode==='hosted-beta'?'Public beta':'Local preview'} v0.6</span><a href="/" className="subtle">Discover Forma</a></footer></>;
+}
